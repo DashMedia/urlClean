@@ -1,5 +1,14 @@
 Changelog for urlClean
 
+urlClean 1.1.0-pl
+---------------------------------
+- Fixed: phone, email and similar links (tel:, mailto:, sms:, data:, javascript:) now stay correct, for example mailto:jo@example.com. Version 1.0.3 wrongly turned them into mailto://jo@example.com
+- Keep the port number, user name and password in an address. They were dropped, so http://example.com:8080/x became http://example.com/x
+- Page IDs: the scheme can be given on its own, as in [[+id:urlClean=`full`]], or as scheme=full. Both were ignored, although the readme listed the first. If a site has either in place, those links now follow it
+- Readme: corrected the examples. A missing http:// or // is not added
+- No more PHP warnings on PHP 8
+- Tested on MODX 2.8.10 and MODX 3, with PHP 7.4 to 8.5
+
 urlClean 1.0.3-pl
 ---------------------------------
 - use system default URL Generation Scheme when a Document ID is provided

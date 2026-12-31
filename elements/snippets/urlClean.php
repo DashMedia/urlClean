@@ -7,7 +7,9 @@
  * USAGE
  *
  *  [[*myTv:urlClean]]
+ *  [[*myDocumentId:urlClean=`full`]]
  *  [[urlClean? &url=`http://example.com?q=this is a test`]]
+ *  [[urlClean? &url=`2` &options=`full`]]
  *
  *
  * Variables
@@ -17,11 +19,6 @@
  *
  * @package urlclean
  */
-// Your core_path will change depending on whether your code is running on your development environment
-// or on a production environment (deployed via a Transport Package).  Make sure you follow the pattern
-// outlined here. See https://github.com/craftsmancoding/repoman/wiki/Conventions for more info
-$core_path = $modx->getOption('urlclean.core_path', null, MODX_CORE_PATH.'components/urlclean/');
-include_once $core_path .'/vendor/autoload.php';
 
 $settings = array();
 if(isset($input) && !is_null($input)){
@@ -30,6 +27,13 @@ if(isset($input) && !is_null($input)){
 		$options = explode(",", $options);
 		foreach ($options as $key => $value) {
 			$line = explode("=", $value);
+			if(!isset($line[1])){
+				//only a scheme was given, such as `full`
+				$line = array('scheme', $line[0]);
+			}
+			if($line[0] === 'scheme' && in_array($line[1], array('full', 'abs', 'absolute', 'http', 'https', '-1'), true)){
+				$line[0] = 'options';
+			}
 			$settings[$line[0]] = $line[1];
 		}
 	}
@@ -40,7 +44,6 @@ if(isset($input) && !is_null($input)){
 	foreach ($settingsArray as $key => $value) {
 		if(isset(${$value})){
 			$settings[$value] = ${$value};
-			$out .= "$value:" . ${$value} . "|";
 		}
 	}
 }
@@ -53,7 +56,7 @@ foreach ($settings as $key => $value) {
 
 //we now have a setings array populated
 if(!isset($settings['url']) || is_null($settings['url'])){
-	return $input;
+	return isset($input) ? $input : '';
 }
 
 if(!isset($settings['options']) || is_null($settings['options']) || $settings['options'] == ''){
@@ -64,13 +67,28 @@ if(!isset($settings['options']) || is_null($settings['options']) || $settings['o
 //check if we have an integer value to make into a modx url
 if(is_numeric($settings['url'])){
 	$settings['url'] = (float)$settings['url'];
-	if($settings['url'] == intval($settings['url'])){
+	if(abs($settings['url']) < PHP_INT_MAX && $settings['url'] == intval($settings['url'])){
 		return $modx->makeUrl($settings['url'], '', '', $settings['options']);
 	}
 }
 
+//makes a value safe inside an HTML attribute, without touching any entities it already has
+//(ISO-8859-1 leaves every character outside ASCII as it is, whatever the site's charset)
+$escape = function ($value) {
+	return str_replace(' ', '%20', htmlspecialchars($value, ENT_COMPAT, 'ISO-8859-1', false));
+};
+
+//tel:, mailto:, sms:, data:, javascript: and the like have no host or path to clean
+$noHost = preg_match('/^(?!https?:|s?ftp:|ftps:|file:|webcals?:|rtsp:|wss?:)[a-z][a-z0-9+.-]*:(?!\/\/)/i', $settings['url']);
+$hasPort = preg_match('/^(?!(?:tel|sms|callto|sips?|fax|skype|facetime|whatsapp|urn|javascript):)[^:]+:\d{1,5}(\/|$)/i', $settings['url']); //example.com:8080, but not tel:000
+if($noHost && !$hasPort){
+	return $escape($settings['url']);
+}
+
 $url = parse_url($settings['url']);
 $host = '';
+$port = '';
+$login = '';
 $scheme = '';
 $path= '';
 $query = '';
@@ -81,25 +99,21 @@ if(is_array($url)){
 		${$key} = $value;
 	}
 
-	//regex check if there are any domain names in the path variable
-	$regexHost = '';
-  	$reString='^(\/\/)*[a-z0-9-]+(\.[a-z0-9-]+)*(\.[a-z]{2,})';	# Fully Qualified Domain Name 1
-  	if(preg_match_all("/".$reString."/i", $path, $matches))
-  	{
-  		$regexHost=$matches[1][0];
-  	}
-
-	if($host === '' && $regexHost !== ''){
-	//compatability issue, if url starts with '//' or no host was detected, but path contains a FQDN
-		$path = preg_replace('([\s\S]*'.$regexHost.')|()/i','', $path);
-		$host = $regexHost;
-	}
 	if($host !== '' && $scheme === ''){
 		$scheme = '//';
 	} else {
 		if($scheme !== ''){
 			$scheme .= '://';
 		}
+	}
+	if(isset($url['user'])){
+		$login = $escape(isset($url['pass']) ? $url['user'].':'.$url['pass'] : $url['user']).'@';
+	}
+	//without a scheme, parse_url also reads digits after a colon in the path (/Psalm_119:105) as a port
+	if($port !== '' && preg_match('/^([a-z][a-z0-9+.-]*:)?(\/\/)?[^\/?#]*:0*'.$port.'([\/?#]|$)/i', $settings['url'])){
+		$port = ':'.$port;
+	} else {
+		$port = '';
 	}
 	$path = str_replace(' ','%20',$path);
 	$path = str_replace(',','%2C',$path);
@@ -113,7 +127,7 @@ if(is_array($url)){
 	$fragment = urlencode($fragment);
 
 	//reconstruct url
-	$out = $scheme.$host.$path;
+	$out = $scheme.$login.$host.$port.$path;
 
 	if($query !== ''){
 		$out .= '?'.$query;
@@ -124,5 +138,5 @@ if(is_array($url)){
 	return $out;
 } else {
 	//parse_url didn't find a URL
-	return $input;
+	return isset($input) ? $input : '';
 }
