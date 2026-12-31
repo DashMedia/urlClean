@@ -1,0 +1,10 @@
+{
+    "published": {
+        "signature": "urlclean-1.0.3-pl",
+        "id": "99066817-5eb9-4e5a-8bd2-417d7eed8f97",
+        "sha256": "d9bde932ca9272a49b78cf7714405104d42dd4123da74894ec0ea50b9f7927b2",
+        "name": "urlClean"
+    },
+    "needs": [],
+    "defaults": {}
+}
