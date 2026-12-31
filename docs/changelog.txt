@@ -2,7 +2,7 @@ Changelog for urlClean
 
 urlClean 1.1.0-pl
 ---------------------------------
-- Phone, email and other links with no host (tel:, mailto:, sms:, data:, javascript:) now work. They came out as tel://, mailto:// and so on
+- Fixed: phone, email and similar links (tel:, mailto:, sms:, data:, javascript:) now stay correct, for example mailto:jo@example.com. Version 1.0.3 wrongly turned them into mailto://jo@example.com
 - Keep the port number, user name and password in an address. They were dropped, so http://example.com:8080/x became http://example.com/x
 - Page IDs: the scheme can be given on its own, as in [[+id:urlClean=`full`]], or as scheme=full. Both were ignored, although the readme listed the first. If a site has either in place, those links now follow it
 - Readme: corrected the examples. A missing http:// or // is not added
